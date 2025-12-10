@@ -1,0 +1,87 @@
+image: docker:24.0.2
+
+services:
+  - docker:dind
+
+variables:
+  DOCKER_TLS_CERTDIR: ""
+  IMAGE_NAME: multimodal-rag
+  PYTHON_VERSION: "3.11"
+
+stages:
+  - build
+  - test
+  - evaluate
+  - deploy
+
+# ---------------------------
+# 🔨 1. BUILD DOCKER IMAGE
+# ---------------------------
+build:
+  stage: build
+  script:
+    - echo "Building Docker image..."
+    - docker build -t $IMAGE_NAME .
+    - docker save $IMAGE_NAME > multimodal-rag-image.tar
+  artifacts:
+    paths:
+      - multimodal-rag-image.tar
+    expire_in: 1 week
+  only:
+    - main
+    - master
+
+# ---------------------------
+# 🧪 2. RUN TESTS
+# ---------------------------
+test:
+  stage: test
+  image: python:${PYTHON_VERSION}
+  before_script:
+    - pip install --upgrade pip
+    - pip install -r requirements.txt
+  script:
+    - echo "Running ingestion..."
+    - python -m app.ingest
+    - echo "Running hybrid retrieval smoke test..."
+    - python - << EOF
+from app.retrieval import hybrid_retrieve
+print("Test retrieval:", hybrid_retrieve("test", top_k=3))
+EOF
+  only:
+    - merge_requests
+    - main
+    - master
+
+# ---------------------------
+# 📊 3. RAG EVALUATION
+# ---------------------------
+evaluate:
+  stage: evaluate
+  image: python:${PYTHON_VERSION}
+  before_script:
+    - pip install -r requirements.txt
+  script:
+    - echo "Running RAGAS evaluation..."
+    - python -m app.eval_ragas
+  artifacts:
+    paths:
+      - ragas_scores.json
+      - evaluation_report.txt
+    expire_in: 1 week
+  only:
+    - main
+    - master
+
+# ---------------------------
+# 🚀 4. DEPLOY (OPTIONAL)
+# ---------------------------
+deploy:
+  stage: deploy
+  script:
+    - echo "Deploy step (placeholder)."
+    - echo "In production: push to AWS ECS / App Runner."
+  when: manual
+  only:
+    - main
+    - master

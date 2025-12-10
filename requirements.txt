@@ -1,0 +1,15 @@
+langchain
+langchain-community
+langgraph
+fastapi
+uvicorn
+chromadb
+pypdf
+pdfplumber
+pillow
+pytesseract
+sentence-transformers
+rank-bm25
+ragas
+datasets
+python-dotenv
